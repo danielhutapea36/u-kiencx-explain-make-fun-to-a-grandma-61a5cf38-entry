@@ -4,9 +4,10 @@ Writes one short explanation of make.fun to $MAKEFUN_OUTPUT_DIR/entry.txt.
 
 Gate (from the kit's RULES.txt): the file must be UTF-8 text of 1 to 280
 characters, not only white space. This program validates the line against
-that gate (plus single-line / no-control-character hygiene, so the entry
-cannot silently fail it) before writing, then reads the file back and
-verifies the bytes it wrote.
+that gate (plus single-line / no-control-character hygiene — including
+C1 controls U+0080–U+009F and invisible zero-width characters — so the
+entry cannot silently fail it) before writing, then reads the file back
+and verifies the bytes it wrote.
 
 Python standard library only. Deterministic: no network, no randomness,
 no clock, no input files. The line is a constant in this file.
@@ -48,8 +49,12 @@ def validate(text):
     if "\ufeff" in text:
         failures.append("entry contains a byte-order mark")
     for ch in text:
-        if ord(ch) < 32 or ord(ch) == 127:
+        if ord(ch) < 32 or 127 <= ord(ch) <= 159:
             failures.append("entry contains a control character U+%04X" % ord(ch))
+            break
+    for ch in text:
+        if ch in "\u200b\u200c\u200d\u2060":
+            failures.append("entry contains an invisible character U+%04X" % ord(ch))
             break
     try:
         text.encode("utf-8")
